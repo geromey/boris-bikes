@@ -26,6 +26,7 @@ import { Pace } from './pace.js';
 import { wallSurface } from './facade/surface.js';
 import { settleDown, look as nearGround } from './settle.js';
 import { shedAll, send, phone, sunMap } from './lean.js';
+import { Devices } from './devices.js'; import { Buttons } from './buttons.js'; import { Record } from './record.js';
 
 const canvas = document.getElementById('view'), root = document.getElementById('ui'), wait = () => new Promise(r => setTimeout(r));
 const Q = { low: { dpr: .8, ms: 0, ao: false, sh: 2048, cars: .6, far: 900 }, medium: { dpr: 1, ms: 4, ao: true, sh: 3072, cars: .85, far: 1300 }, high: { dpr: 1.5, ms: 4, ao: true, sh: 4096, cars: 1, far: 2000 } };
@@ -39,6 +40,7 @@ const A = {
   race() { if (mode === 'docked') A.hire(); const j = game.random(); if (j) { ui.toast('Race to ' + j.dock.name, 'Dock there before the time runs out.', `Gold: ${Math.floor(j.par / 60)}:${String(j.par % 60).padStart(2, '0')}`, 4000); } return j; },
   job(id) { if (game.docked) { game.docked.slot.p.state.light = 0; game.docked = null; bike.rider(true); } ui.receipt(null); const p = game.start(id); if (!p) return; const g = streets.nearest(p.x, p.z, 90, 6); if (mode === 'pause') { mode = 'ride'; ui.close(); } put(g, p.to ? Math.atan2(p.to[0] - g.x, -(p.to[1] - g.z)) * 180 / Math.PI : undefined); fly = { t: 0, d: 1.6, from: cam0(), down: true }; ui.riding(true); ui.toast(game.job.j.name, game.job.j.go, '', 7000); canvas.focus(); }, key(k) { act(k); }, hold(k, v) { K[k] = !!v; },
 };
+const devices = A.devices = new Devices(new Buttons({ hold: A.hold, tap: k => { if (k === 'map') A.map(); else if (mode === 'ride' || mode === 'docked') act(k); }, chosen: () => ui.saved.buttons, shown: (b, on) => ui.pressed(b, on) }), lost => { ui.connected(); if (lost) ui.toast(`${lost} is gone`, 'It connects again by itself once it is back.'); }), record = A.record = new Record();
 let roads, plaques, back = 'ride', auto = true, fly = null, frames = 0; const pace = new Pace();
 
 function quality(k, self) { const ms = q?.ms; q = self ? { ...Q[k], ms } : Q[k]; const d = Math.min(devicePixelRatio, q.dpr), w = innerWidth, h = innerHeight; renderer.setPixelRatio(d); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); finish.ao = q.ao; finish.level = { low: 0, medium: 1, high: 2 }[k]; finish.resize(Math.max(2, Math.round(w * d)), Math.max(2, Math.round(h * d)), q.ms); const s = sky.sun.shadow, sh = phone ? Math.min(2048, q.sh) : q.sh; if (s.mapSize.x !== sh || !s.map) { s.mapSize.set(sh, sh); s.map?.depthTexture?.dispose(); s.map?.dispose(); s.map = sunMap(sh); } sky.res = sh; if (traffic) traffic.density = +ui.saved.city * q.cars; props?.clutter?.quality(finish.level); quality.k = k; }
@@ -57,7 +59,7 @@ let dock = null, W = { street: '', cross: '', hood: '' }, clock = 0, tW = 0, tD 
 const bus = (e, v) => sound.event(e, v);
 
 const CODE = { KeyW: 'go', ArrowUp: 'go', KeyS: 'brake', ArrowDown: 'brake', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'skid', KeyQ: 'back' }, TAP = { Space: 'hop', KeyB: 'bell', KeyV: 'view', KeyR: 'recover', KeyE: 'use', KeyT: 'time', KeyJ: 'drop' };
-addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || mode === 'load') return; if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (e.target.tagName === 'INPUT') return; sound.start(); const c = CODE[e.code]; if (c) { K[c] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } else if (!e.repeat && TAP[e.code]) { act(TAP[e.code]); e.preventDefault(); } else if (!e.repeat) { if (e.code === 'KeyM') A.map(); if (e.code === 'Escape') mode === 'ride' || mode === 'docked' ? A.pause() : mode === 'photo' ? photo(false) : A.resume(); if (e.code === 'KeyH') root.classList.toggle('bare'); if (e.code === 'KeyP') photo(mode === 'ride'); } });
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || mode === 'load') return; if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return; sound.start(); const c = CODE[e.code]; if (c) { K[c] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } else if (!e.repeat && TAP[e.code]) { act(TAP[e.code]); e.preventDefault(); } else if (!e.repeat) { if (e.code === 'KeyM') A.map(); if (e.code === 'Escape') mode === 'ride' || mode === 'docked' ? A.pause() : mode === 'photo' ? photo(false) : A.resume(); if (e.code === 'KeyH') root.classList.toggle('bare'); if (e.code === 'KeyP') photo(mode === 'ride'); } });
 addEventListener('keyup', e => { const c = CODE[e.code]; if (c) K[c] = false; }); addEventListener('blur', () => { for (const k in K) K[k] = false; });
 function photo(on) { if (on && mode === 'ride' && !fly?.intro) { fly = null; mode = 'photo'; ui.toastEl.classList.add('off'); ui.riding(false); ui.hint(''); ui.finder(true); game.lens = 1; canvas.focus(); } else if (!on && mode === 'photo') { mode = 'ride'; ui.finder(false); ui.riding(true); canvas.focus(); } }
 const ptr = new Map(); let moved = 0;
@@ -121,14 +123,15 @@ function tick(now) {
   const raw = Math.min(.1, (now - prev) / 1000 || .016), dt = Math.min(.05, raw); prev = now; if (frozen) return requestAnimationFrame(tick); sim(dt);
   render(raw, dt); requestAnimationFrame(tick);
 }
-let frozen = false, dry = false;
+let frozen = false, dry = false, nod = false;
 /** Tests run the world quickly through this: same rules, no pictures. */
 function advance(sec, dt = 1 / 30, each) { dry = true; try { for (let i = Math.round(sec / dt); i > 0; i--) { each?.(); sim(dt); render(dt, dt); } } finally { dry = false; } }
 /** One step of the world, without drawing it. */
 function sim(dt) {
   const live = mode !== 'pause' && mode !== 'load' && mode !== 'photo'; if (live) clock += dt; U.uTime.value = clock; const p = bike.pos;
-  I.go = !!K.go || touch.on; I.brake = !!K.brake; I.brakeHeld = I.brake ? I.brakeHeld + dt : 0; I.sprint = !!K.sprint; I.skid = !!K.skid; I.back = !!K.back; I.steer = clamp((K.right ? 1 : 0) - (K.left ? 1 : 0) + touch.steer, -1, 1); if (fly && mode === 'ride') { I.go = I.hop = false; I.steer = 0; }
-  if (mode === 'ride') { bike.update(dt, I, bus); I.hop = false; if (traffic.hit(p, bike.v)) { if (bike.v > 2) sound.thud(.35); bike.v *= .3; } const [x0, z0, x1, z1] = ground.bounds; p.x = clamp(p.x, x0 + 6, x1 - 6); p.z = clamp(p.z, z0 + 6, z1 - 6); ground.keepIn(p); if (traffic.touch && bike.v > 1) bike.v *= Math.exp(-dt * 7); ui.saved.metres += Math.abs(bike.v) * dt; const n = game.update(dt, clock, !fly); if (n) ui.toast(n.title, n.text, n.note); ui.trip(game.trip); ui.route = game.route; } else if (mode === 'docked') game.update(dt, clock, false);
+  I.go = !!K.go || touch.on; const pinch = devices.brake; I.brake = !!K.brake || pinch > 0; I.grip = K.brake ? 1 : pinch; I.brakeHeld = !I.brake ? 0 : (devices.buttons.doing('brake') || pinch) && bike.v > .1 ? -.8 /* a lever is held to stop, so wait longer before rolling back */ : I.brakeHeld + dt; I.sprint = !!K.sprint; I.skid = !!K.skid; I.back = !!K.back; I.steer = clamp((K.right ? 1 : 0) - (K.left ? 1 : 0) + touch.steer + devices.steer, -1, 1); if (fly && mode === 'ride') { I.go = I.hop = false; I.steer = 0; } devices.drive(I, bike.v, !!fly);
+  if (K.up || K.down) { nod = I.looking = true; bike.camPitch = clamp(bike.camPitch + ((K.up ? 1 : 0) - (K.down ? 1 : 0)) * 1.5 * dt, -1, 1.1); } else if (nod) nod = I.looking = false; // from the buttons of a smart bike or a controller; the head comes back by itself
+  if (mode === 'ride') { bike.update(dt, I, bus); I.hop = false; if (traffic.hit(p, bike.v)) { if (bike.v > 2) sound.thud(.35); bike.v *= .3; } const [x0, z0, x1, z1] = ground.bounds; p.x = clamp(p.x, x0 + 6, x1 - 6); p.z = clamp(p.z, z0 + 6, z1 - 6); ground.keepIn(p); if (traffic.touch && bike.v > 1) bike.v *= Math.exp(-dt * 7); ui.saved.metres += Math.abs(bike.v) * dt; const n = game.update(dt, clock, !fly); if (n) ui.toast(n.title, n.text, n.note); ui.trip(game.trip); if (I.push !== undefined && !fly) record.add(dt, p, bike.v, devices.watts, devices.rpm, devices.bpm); ui.sign.tick(dt, bike.v, devices, record); ui.route = game.route; } else if (mode === 'docked') game.update(dt, clock, false);
   traffic.bf = bike.fwd(); traffic.bv = Math.abs(bike.v); if (live) traffic.update(dt, mode === 'still' ? camera.position : p, clock, mode !== 'aloft'); ground.update(live ? dt : 0); if (live && mode !== 'still') life.update(dt, p.x, p.z, clock, mode === 'aloft', Math.abs(bike.v)); else if (mode === 'still') life.update(dt, camera.position.x, camera.position.z, clock, false, 0);
 }
 function render(raw, dt) {
