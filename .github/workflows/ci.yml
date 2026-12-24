@@ -1,0 +1,62 @@
+# Checks every pull request, and main after each merge.
+# Safe for pull requests from strangers: it runs on `pull_request` (never `pull_request_target`), may only read, and uses no secrets. Keep it that way.
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  game:
+    name: Build the game and start it
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node tools/smoke.mjs 240
+      # The finished site, to download and try, or to publish.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: dist
+          retention-days: 7
+  counter:
+    name: Test the visitor counter
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # a throwaway database that only this job can reach
+          POSTGRES_DB: counter
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 15
+    defaults:
+      run:
+        working-directory: counter
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: counter/package-lock.json
+      - run: npm ci
+      - run: node test.mjs
+        env:
+          DATABASE_URL: postgres://postgres@localhost:5432/counter
