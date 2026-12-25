@@ -28,7 +28,7 @@ The states: `balance` (stumbling), `fall`, `ground`, `getup`, `balance` again, a
 `src/spill.js` runs this. A knock harder than `THROW` (6 m/s, about 13 mph) straight into a wall, a post or a vehicle throws Rosie off.
 
 1. **`fall`**: `Falls.start(p, bones, how)` takes a speed and a spin, so she is thrown rather than tripped. Her own body, not a stand-in from the crowd, is drawn from the physics (`src/hero/limp.js` pairs her bones with the 22 parts). The bike is a loose thing in the same physics (`Falls.loose`) and slides off on its own. A car's bonnet is lower than its roof there, so she goes over it.
-2. **`foot`**: she is up after about 5 seconds and the keys now move her: W, A, S and D as the camera sees it, Shift to sprint. A label marks the bike, on the street and on the round map. **Nothing brings her back by itself.**
+2. **`foot`**: she is up after about 5 seconds and the keys now move her: W, A, S and D as the camera sees it, Shift to sprint. A label marks the bike, on the street and on the round map. **Nothing brings her back by itself.** Cars are as solid to her as walls, and a delivery does not count until she is on the bike again, though its clock runs on.
 3. **`mount`**: within 2 m of the bike, E picks it up and she gets on, with the movement from the opening film. R still puts her straight back on the bike.
 
 While she is off it, `bike.pos` is where she is, so that traffic, people, the map and the other riders need not know, and `spill.lie` is where the bike lies.
