@@ -54,3 +54,7 @@ export function unpackPeople(buf) {
 export const isPeople = b => b[0] === PEOPLE && b.length >= TOP && b[1] <= MOST_PEOPLE && b[2] <= MOST_PEOPLE && b.length === TOP + b[1] * LINE + b[2] * LOOK;
 /** Somebody is knocked over: who, their turn, place, heading, speed, how far into a stride; place, heading and speed of the bike, or of the car that slid into them; and for a car half its length and width (0 for a bike) and which way it slides (m/s). */
 export const FALL = ['id', 'turn', 'x', 'z', 'yaw', 'v', 'ph', 'bx', 'bz', 'bh', 'bv', 'hl', 'hw', 'gx', 'gz'];
+/** The most that half a car's length and width can be (m), and how fast it slides (m/s). A little more than the game has: the longest bus is 11.2 m. */
+export const LONG = 6, WIDE = 2, SLIDE = 40;
+/** Can that have happened? The numbers go straight into the physics of everybody nearby, and a box of less than nothing would stop their game. */
+export const goodFall = m => FALL.every(k => Number.isFinite(m[k])) && m.hl >= 0 && m.hl <= LONG && m.hw >= 0 && m.hw <= WIDE && Math.hypot(m.gx, m.gz) <= SLIDE && Math.abs(m.bv) <= SLIDE && Math.abs(m.v) <= 20 && Math.hypot(m.bx - m.x, m.bz - m.z) <= LONG * 2;

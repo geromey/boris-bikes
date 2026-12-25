@@ -9,12 +9,14 @@ const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor { cons
 const CODEC = { codec: 'opus', sampleRate: RATE, numberOfChannels: 1 };
 
 export class Voice {
-  /** saved: the settings, whose `voice` is '' (off), 'hold' or 'open'. send: takes bytes to the server; false if there is no line. */
-  constructor(saved, send) {
-    this.saved = saved; this.send = send; this.can = !!(self.isSecureContext && navigator.mediaDevices?.getUserMedia && self.AudioEncoder && self.AudioDecoder && self.AudioWorkletNode); this.said = new Map(); this.muted = new Set(); this.out = []; this.trouble = '';
-    const go = () => { if (!this.on) return; this.open(); if (this.saved.voice === 'open') this.listen(); }; for (const e of ['pointerdown', 'keydown']) addEventListener(e, go); // sound is only allowed after a click or a key
+  /** saved: the settings, whose `voice` is '' (off), 'hold' or 'open'. send: takes bytes to the server; false if there is no line. among: is this rider out with the others? If not, the microphone stays off. */
+  constructor(saved, send, among = () => true) {
+    this.saved = saved; this.send = send; this.among = among; this.can = !!(self.isSecureContext && navigator.mediaDevices?.getUserMedia && self.AudioEncoder && self.AudioDecoder && self.AudioWorkletNode); this.said = new Map(); this.muted = new Set(); this.out = []; this.trouble = '';
+    for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => this.wake()); // sound is only allowed after a click or a key
   }
   get on() { return this.can && !!this.saved.voice; }
+  /** After a click or a key: what the settings ask for. */
+  wake() { if (!this.on || !this.among()) return; this.open(); if (this.saved.voice === 'open') this.listen(); }
   /** Off, hold a key to talk, or the microphone always open. */
   set(how) { this.saved.voice = how; this.trouble = ''; if (!how) return this.close(); this.open(); return this.listen(); }
   open() { if (this.c) { if (this.c.state === 'suspended') this.c.resume(); return; } this.c = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' }); const l = this.c.createDynamicsCompressor(); l.threshold.value = -12; this.main = this.c.createGain(); this.main.connect(l).connect(this.c.destination); }

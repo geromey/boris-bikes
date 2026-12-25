@@ -25,7 +25,8 @@ export class Together {
     const s = ui.saved; if (!(Number.isInteger(s.name) && s.name >= 0) && !tidy(s.name)) s.name = anyName(); s.coat ??= Math.floor(Math.random() * COATS.length);
     // the same secret for as long as this tab is open, so that an invitation still works after a reload
     try { this.key = sessionStorage.getItem('london-bike-rider'); } catch {} if (!this.key) { this.key = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); try { sessionStorage.setItem('london-bike-rider', this.key); } catch {} }
-    this.voice = new Voice(s, b => { if (this.ws?.readyState === 1 && this.code && this.ws.bufferedAmount < 8192) this.ws.send(b); });
+    this.voice = new Voice(s, b => { if (this.ws?.readyState === 1 && this.code && this.ws.bufferedAmount < 8192) this.ws.send(b); }, () => this.on && !this.elsewhere);
+    addEventListener('visibilitychange', () => { if (document.hidden) this.talk(false); else if (this.asleep) { this.asleep = false; this.open(); } });
     this.first = new Promise(r => this.met = r); if (this.on) this.open(); else this.met(null);
   }
   get on() { return this.there && !this.ui.saved.alone; }
@@ -38,7 +39,7 @@ export class Together {
     if (!next) clearTimeout(this.again); if (!this.on || (next ? this.next || !this.ws : this.ws)) return; let ws; try { const u = new URL(ADDRESS, document.baseURI); u.protocol = u.protocol.replace('http', 'ws'); ws = new WebSocket(u); if (next) this.next = ws; else this.ws = ws; } catch { this.met(null); return; }
     ws.binaryType = 'arraybuffer'; ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', key: this.key, name: this.ui.saved.name, coat: this.ui.saved.coat, people: 1, with: this.with || undefined }));
     ws.onmessage = e => { if (this.next === ws && typeof e.data === 'string') { const o = this.ws; this.ws = ws; this.next = null; for (const r of this.near.values()) r.old = true; setTimeout(() => { for (const r of this.near.values()) if (r.old) { this.forget(r.id); } }, 1500); o?.close(); } if (this.ws === ws) typeof e.data === 'string' ? this.hear(JSON.parse(e.data)) : this.take(e.data); };
-    ws.onclose = e => { if (this.next === ws) { this.next = null; if (this.ws?.readyState > 1) { this.drop(); this.open(); } else this.turn = setTimeout(() => this.open(true), 10000); return; } if (this.ws !== ws || e.code === 4001 && this.next) return; this.drop(); this.met(null); if (e.code === 4001) { this.elsewhere = true; return; } this.full = e.code === 4002; this.again = setTimeout(() => this.open(), e.code === 4002 ? 60000 : Math.min(20000, 400 * 2 ** this.tries++) * (.7 + Math.random() * .6)); };
+    ws.onclose = e => { if (this.next === ws) { this.next = null; if (this.ws?.readyState > 1) { this.drop(); this.open(); } else this.turn = setTimeout(() => this.open(true), 10000); return; } if (this.ws !== ws || e.code === 4001 && this.next) return; this.drop(); this.met(null); if (e.code === 4001) { this.elsewhere = true; this.voice.close(); return; } if (e.code === 4003 && document.hidden) { this.asleep = true; return; } /* nobody has looked at this tab for minutes: the place is for somebody else until they do */ this.full = e.code === 4002; this.again = setTimeout(() => this.open(), e.code === 4002 ? 60000 : Math.min(20000, 400 * 2 ** this.tries++) * (.7 + Math.random() * .6)); };
   }
   take(b) { const k = new Uint8Array(b, 0, 1)[0]; if (k === VOICE) this.voice.hear(b); else if (k === PEOPLE) this.shared?.hear(unpackPeople(b)); else this.see(unpack(b)); }
   send(m) { if (this.ws?.readyState === 1 && this.code && this.ws.bufferedAmount < 32768) this.ws.send(m); }
@@ -47,7 +48,7 @@ export class Together {
   drop() { clearTimeout(this.turn); this.ws = null; this.online = 0; this.code = ''; this.all = []; this.clock = undefined; this.safe = this.it = this.plays = false; this.round = null; for (const id of [...this.near.keys()]) this.forget(id); }
   forget(id) { const r = this.near.get(id); if (!r) return; r.tag?.remove(); if (r.fell) this.upright(r); this.near.delete(id); }
   /** Ride alone, or with the others again. */
-  alone(yes) { this.ui.saved.alone = !!yes; this.elsewhere = false; clearTimeout(this.again); const { ws, next } = this; this.next = null; next?.close(); this.drop(); ws?.close(); this.tries = 0; this.open(); }
+  alone(yes) { this.ui.saved.alone = !!yes; this.elsewhere = this.asleep = false; if (yes) this.voice.close(); else this.voice.wake(); clearTimeout(this.again); const { ws, next } = this; this.next = null; next?.close(); this.drop(); ws?.close(); this.tries = 0; this.open(); }
   /** Takes the name somebody typed, or without one makes one up. */
   rename(name) { const n = this.ui.saved.name = tidy(name) || anyName(); clearTimeout(this.soon); this.soon = setTimeout(() => { if (this.ws?.readyState === 1 && this.code) this.ws.send(JSON.stringify({ t: 'name', name: n })); }, 400); return nameOf(n); }
   /** How it is going, in words, for the menu. */
@@ -75,7 +76,7 @@ export class Together {
   /** Voices: '' off, 'hold' or 'open'. */
   async speak(how) { const p = this.voice.set(how); this.ears(); await p; }
   /** The key to talk goes down or up. The first time, that turns voices on. */
-  talk(down) { const v = this.voice; if (!this.on || !v.can) return; if (down && !v.on) { v.set('hold'); this.ears(); this.ui.save(); } else if (down) { v.open(); v.listen(); } v.hold = down; }
+  talk(down) { const v = this.voice; if (!v.among() || !v.can) return; if (down && !v.on) { v.set('hold'); this.ears(); this.ui.save(); } else if (down) { v.open(); v.listen(); } v.hold = down; }
   bell() { if (this.ws?.readyState === 1 && this.code) this.ws.send('{"t":"bell"}'); }
 
   // ---- running into each other (the server has the last word: world/tag.mjs)

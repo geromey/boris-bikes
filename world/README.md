@@ -8,9 +8,9 @@ Ride into somebody at speed (4 m/s faster than they move away, about 9 mph) and 
 
 The game of whoever rams sees it first and says so (`knock`). The server checks that both are on their bikes, near enough and fair game, and tells the two of them; the other's own game then throws them (`src/spill.js`). Nobody can be hit, or hit anybody, while they are down or on foot, for 5 seconds after they are back on the bike, for 12 after they arrive, for 5 after a jump across the map, or while they look at the map, the menu or a dock. "Leave me be" in the menu switches it off for good, and tag with it.
 
-**Tag** (`tag.mjs`): one rider is it, and passes it on by ramming somebody; a touch is enough then, and they are a little faster. Whoever is it after three minutes loses. A round starts when three or more riders have been within 60 m of each other for ten seconds, or when somebody knocks another off while neither is playing: whoever was hit is it. Riders who come within 100 m of whoever is it join in, and those who stay more than 250 m away drop out. If whoever is it leaves, the nearest player takes over. After a round there is a pause of 45 seconds.
+**Tag** (`tag.mjs`): one rider is it, and passes it on by ramming somebody; a touch is enough then, and they are a little faster. When two riders meet head on it is passed on once, whichever of them the server hears first. Whoever is it after three minutes loses. A round starts when three or more riders have been within 60 m of each other for ten seconds, or when somebody knocks another off while neither is playing: whoever was hit is it. Riders who come within 100 m of whoever is it join in, and those who stay more than 250 m away drop out. If whoever is it leaves, the nearest player takes over. After a round there is a pause of 45 seconds.
 
-Voices are off until a rider turns them on. They pass through the server as they are (Opus, about 3 kB/s for each listener) and are not kept or listened to; a rider can mute somebody, for themselves, in the menu.
+Voices are off until a rider turns them on. They pass through the server as they are (Opus, about 3 kB/s for each listener) and are not kept or listened to; a rider can mute somebody, for themselves, in the menu. Whoever is off the street, at a dock for instance, neither hears nor is heard: the others could not see or mute them. Riding alone turns the microphone off.
 
 Nothing is stored: no accounts, no addresses, no log of who rode where. When a rider leaves, the server forgets them. Riders can type a name of up to 20 letters and digits, which everybody sees; it is not checked for rude words. Until then the game makes one up. The city map shows everybody in London by name.
 
@@ -27,6 +27,7 @@ The `Dockerfile` in the main folder makes one image of both. It listens on `PORT
 | `PORT` | 8080 unless set |
 | `SITE` | Folder of the built game to serve. Without it only the WebSocket is there |
 | `MAX_RIDERS` | 300 unless set (70 in the `Dockerfile`, because some hosts pass on only 80 requests at a time, and each rider holds one). More are turned away and ride alone |
+| `IDLE` | 180 unless set: seconds after which a rider who sends no place, such as a tab left in the background, makes room for somebody else. The game comes back when somebody looks at that tab |
 | `HASTE` | 1 unless set. For the tests: makes the pauses and rounds of tag that many times shorter |
 | `ORIGINS` | Addresses whose pages may connect, separated by commas. Unless set, only pages from the server's own address |
 
@@ -54,9 +55,9 @@ Places are binary (`wire.mjs`); the rest is JSON. A place also says whether the 
 | game | `name` `{name}` | a new name. The server passes it on with the rider's `id` |
 | game | `map` | asks where everybody is; the answer is `map` `{all: [[id, name, x, z, off the bike]]}` |
 | game | `ears` `{on}` | whether this rider wants to hear voices, and be heard |
-| both | voice (binary) | a few pieces of Opus. Passed on to at most 40 m, and nobody hears more than six at once |
+| both | voice (binary) | a few pieces of Opus, 512 bytes at most. Passed on to at most 40 m, and nobody hears more than six at once |
 | both | pedestrians (binary, first byte 254) | where the people are that this rider's game moves, five times a second, and now and then what they look like. Passed on to everybody who can see the rider |
-| both | `fall` `{id, turn, x, z, yaw, v, ph, bx, bz, bh, bv, hl, hw, gx, gz}` | this rider has knocked somebody over: who, where, and where the bike was, or the car that slid into them. The server adds `by` |
+| both | `fall` `{id, turn, x, z, yaw, v, ph, bx, bz, bh, bv, hl, hw, gx, gz}` | this rider has knocked somebody over: who, where, and where the bike was, or the car that slid into them. The server adds `by`, and drops what cannot be, such as a car of less than no length |
 | game | `calm` `{on}` | this rider cannot be run into just now, or does not want to be |
 | game | `knock` `{id, nx, nz}` | this rider has run into another, in that direction |
 | server | `knock` `{by, id, vx, vz, nx, nz}` | it counts: `id` comes off. Sent to the two of them |

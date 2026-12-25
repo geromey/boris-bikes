@@ -1,7 +1,7 @@
 // The same people for every rider nearby. Each person on foot is moved by one game, which tells the others where they are; there they are guests. Docs: docs/PEOPLE.md, "Shared between riders".
 // Whoever's game made somebody moves them, until that rider is too far away (then the nearest one goes on with them) or somebody else knocks them over (then it is theirs, because they see best what they hit).
 import { clamp, lerp, angleTo } from '../data.js'; import { CAST, IDS } from './cast.js'; import { MAX } from '../people.js'; import { solve } from './pose.js';
-import { WALK, STAND, SIT, FLAT, LEFT, GONE, MOST_PEOPLE, packPeople } from '../../world/wire.mjs';
+import { WALK, STAND, SIT, FLAT, LEFT, GONE, MOST_PEOPLE, LONG, WIDE, packPeople } from '../../world/wire.mjs';
 const EVERY = .2, BEHIND = 420 /* ms: guests are shown this late, so that there is always a next place to walk to */, REACH = 125 /* metres from another rider: that far off somebody is worth telling about */, TAKE = 112, LAST = 118, SILENT = 3000, FRESH = 8;
 const HANDS = [null, 'phone', 'coffee', 'pocket', 'call', 'bag', 'push', 'stick', 'strap', 'camera', 'umbrella', 'lap', 'talk', 'hip', 'folded'], THINGS = ['umbrella', 'umbrellaL', 'coffee', 'coffeeL', 'phone', 'phoneL', 'paperbag', 'paperbagL', 'carrier', 'briefcase', 'stick', 'camera', 'pushchair'];
 const newer = (a, b) => { const d = a - b & 255; return d > 0 && d < 128; }, MODE = { [WALK]: 'walk', [STAND]: 'stand', [SIT]: 'sit' };
@@ -83,7 +83,7 @@ export class Shared {
   }
   /** Another rider knocked somebody over. It is played here once that rider is seen to get there. */
   fall(m) { m.until = performance.now() + 700; const p = this.by.get(m.id); if (!p || p.gone || !(newer(m.turn, p.turn) || (m.turn === p.turn && p.from === m.by))) return; if (p.from !== m.by) this.yield(p, m.by); p.turn = m.turn; p.heard = performance.now(); if (p.down) return; p.due = m; }
-  fell(p, m, d) { p.due = null; p.heard = performance.now(); p.ex = undefined; if (d > 70 || !this.P.falls || p.R === 'push') return; p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.v = m.v; const B = this.P.crowd.bonesOf(p.row); p.ph = p.s0.ph = m.ph; solve(p.body, p.s0, B); /* the same step, or they would fall another way */ const F = this.P.falls.start(p, B); if (F) { p.down = F; p.back = null; p.felled = m.by; if (m.hl) this.ghosts.push({ id: 'car ' + m.id, x: m.bx, z: m.bz, f: [Math.sin(m.bh), -Math.cos(m.bh)], hl: Math.min(6, m.hl), hw: Math.min(2, m.hw), gx: clamp(m.gx, -20, 20), gz: clamp(m.gz, -20, 20), until: performance.now() + 900 }); } }
+  fell(p, m, d) { p.due = null; p.heard = performance.now(); p.ex = undefined; if (d > 70 || !this.P.falls || p.R === 'push') return; p.x = m.x; p.z = m.z; p.yaw = m.yaw; p.v = m.v; const B = this.P.crowd.bonesOf(p.row); p.ph = p.s0.ph = m.ph; solve(p.body, p.s0, B); /* the same step, or they would fall another way */ const F = this.P.falls.start(p, B); if (F) { p.down = F; p.back = null; p.felled = m.by; if (m.hl > 0) this.ghosts.push({ id: 'car ' + m.id, x: m.bx, z: m.bz, f: [Math.sin(m.bh), -Math.cos(m.bh)], hl: clamp(m.hl, .2, LONG), hw: clamp(m.hw, .2, WIDE) /* a box of less than nothing stops the physics, and with it the game */, gx: clamp(m.gx, -20, 20), gz: clamp(m.gz, -20, 20), until: performance.now() + 900 }); } }
   /** A guest is on their feet again: from here they walk over to where they are for the rider who moves them. */
   up(p) { p.ex = undefined; p.mode = 'walk'; p.sit = p.seat = 0; for (const h of ['L', 'R']) if (p[h] === 'lap') p[h] = p.s0[h] = null; }
 }
