@@ -47,7 +47,7 @@ The game's own drag, grass, brakes, kerbs and collisions act as usual, so jobs, 
 Menu, Ride, **Settings**.
 
 - **Data overlay**: heart rate, cadence, watts, speed, distance, time and gear, each only if something measures it. On unless the rider turns it off, and shown only while a device is connected. It takes the place of the plain speed.
-- **Your ride**: recorded with a trainer or power meter, from the first pedal stroke, and paused at a stop. Riding with the keys is not recorded. It stays in the browser (`localStorage`), saved every 15 seconds. **Export .fit** downloads it, for Strava and the like. **Finish** starts another one and keeps this one as the last ride; so does a break of 6 hours, at the next visit.
+- **Your ride**: recorded with a trainer or power meter, from the first pedal stroke, and paused at a stop. Riding with the keys is not recorded. It stays in the browser (`localStorage`), saved every 15 seconds. With the game open in several tabs it is still one ride: one tab records at a time. **Export .fit** downloads it, for Strava and the like. **Finish** starts another one and keeps this one as the last ride; so does a break of 6 hours, at the next visit.
 - **Buttons**: what a press and a long press (0.6 s) do. Without a long press, a button acts at once. With one, a single action such as Hop waits until the button is let go.
 
 | Kickr Bike Shift | Press | Long press |
